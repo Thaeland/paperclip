@@ -25,6 +25,9 @@ env:
 
 jobs:
   build-and-sign:
+    # The registry namespace is the upstream org's; a fork's GITHUB_TOKEN
+    # cannot push there ('installation does not exist'). Skip on forks.
+    if: github.repository == 'paperclipai/paperclip' && github.repository_id == '1170821064'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7.0.1
