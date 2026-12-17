@@ -1,6 +1,7 @@
 name: ghcr cache-ref probe
 on:
-  workflow_dispatch:
+  push:
+    branches: [test/ghcr-cache-ref-probe]
 permissions:
   contents: read
   packages: write
