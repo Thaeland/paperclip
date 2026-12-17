@@ -1,0 +1,43 @@
+name: ghcr cache-ref probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: lowercase namespace
+        id: ns
+        run: echo "name=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - name: trivial context
+        run: mkdir -p probe && printf 'FROM alpine:3.20\nRUN echo hi\n' > probe/Dockerfile
+      - name: uppercase cache ref (expected to fail)
+        id: upper
+        continue-on-error: true
+        uses: docker/build-push-action@v6
+        with:
+          context: probe
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository }}:probe-cache
+          cache-to: type=registry,ref=ghcr.io/${{ github.repository }}:probe-cache,mode=max
+          outputs: type=cacheonly
+      - name: lowercase cache ref (expected to succeed)
+        uses: docker/build-push-action@v6
+        with:
+          context: probe
+          cache-from: type=registry,ref=ghcr.io/${{ steps.ns.outputs.name }}:probe-cache
+          cache-to: type=registry,ref=ghcr.io/${{ steps.ns.outputs.name }}:probe-cache,mode=max
+          outputs: type=cacheonly
+      - name: assert uppercase failed with the exact error
+        run: |
+          if [ "${{ steps.upper.outcome }}" = "success" ]; then
+            echo "::error::uppercase ref unexpectedly succeeded"; exit 1;
+          fi
+          echo "uppercase ref failed as expected; lowercase ref passed"
